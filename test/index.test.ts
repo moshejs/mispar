@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   METHODS,
   MILUI_SPELLINGS,
+  achbi,
   albam,
+  atbach,
   atbash,
+  ayakBakar,
   gematria,
   hebrewNumeral,
   letterValues,
@@ -140,7 +143,88 @@ describe("the method family", () => {
   });
 });
 
+describe("kolel, musafi, ne'elam and extended siduri", () => {
+  it("kolel — the standard total plus one per word", () => {
+    expect(gematria("חי", "kolel")).toBe(19);
+    expect(gematria("שלום עולם", "kolel")).toBe(376 + 146 + 2);
+    expect(gematria("בית־ספר", "kolel")).toBe(gematria("בית ספר") + 2);
+    expect(gematria("", "kolel")).toBe(0);
+    expect(() => letterValues("חי", "kolel")).toThrow(RangeError);
+  });
+
+  it("musafi — the standard total plus one per letter", () => {
+    expect(gematria("חי", "musafi")).toBe(20);
+    expect(gematria("שלום עולם", "musafi")).toBe(376 + 146 + 8);
+    expect(letterValues("חי", "musafi").map((l) => l.value)).toEqual([9, 11]);
+  });
+
+  it("ne'elam — the spelled-out name minus the letter", () => {
+    expect(gematria("א", "neelam")).toBe(110); // לף
+    expect(gematria("ה", "neelam")).toBe(1); // הא − ה
+    expect(gematria("ה", "neelam", { spellings: { ה: "הי" } })).toBe(10);
+    for (const w of ["שלום", "בראשית", "אלהים"]) {
+      expect(gematria(w, "neelam")).toBe(gematria(w, "milui") - gematria(w));
+    }
+  });
+
+  it("siduri — finals as 23–27 on request", () => {
+    expect(gematria("ךםןףץ", "siduri")).toBe(11 + 13 + 14 + 17 + 18);
+    expect(gematria("ךםןףץ", "siduri", { siduriFinals: "extended" })).toBe(23 + 24 + 25 + 26 + 27);
+    expect(gematria("שלום", "siduri", { siduriFinals: "extended" })).toBe(21 + 12 + 6 + 24);
+    expect(gematria("שלומ", "siduri", { siduriFinals: "extended" })).toBe(52); // non-finals unchanged
+    // @ts-expect-error — runtime check
+    expect(() => gematria("א", "siduri", { siduriFinals: "nope" })).toThrow(RangeError);
+  });
+});
+
 describe("ciphers", () => {
+  it("achbi — each half of the alphabet reversed", () => {
+    expect(achbi("אבו")).toBe("כיו"); // ו is the fixed point of the first half
+    expect(achbi("לתפ")).toBe("תלפ"); // פ is the fixed point of the second
+    expect(achbi(achbi("בראשית"))).toBe("בראשית");
+    expect(gematria("א", "achbi")).toBe(20);
+    expect(gematria("ם", "achbi")).toBe(300); // final counts as מ → ש
+  });
+
+  it("atbach — pairs summing to 10, 100 and 1000", () => {
+    expect(atbach("אבגדה")).toBe("טחזוה");
+    expect(atbach("יכלמנ")).toBe("צפעסנ");
+    expect(atbach("קרשת")).toBe("ץףןם");
+    expect(atbach("ך")).toBe("ך");
+    expect(atbach(atbach("בראשית"))).toBe("בראשית");
+    expect(gematria("א", "atbach")).toBe(9);
+    expect(gematria("ק", "atbach")).toBe(900); // ק → ץ
+    expect(gematria("ם", "atbach")).toBe(400); // ם (600) → ת
+    for (const ch of "אבגדהוזחט") expect(gematria(ch) + gematria(ch, "atbach")).toBe(10);
+    for (const ch of "יכלמנסעפצ") expect(gematria(ch) + gematria(ch, "atbach")).toBe(100);
+  });
+
+  it("ayak-bakar — each letter moves up a decade and wraps", () => {
+    expect(ayakBakar("איק")).toBe("יקא");
+    expect(ayakBakar("בכר")).toBe("כרב");
+    expect(ayakBakar("ט")).toBe("צ");
+    expect(ayakBakar("ץ")).toBe("ט");
+    expect(ayakBakar(ayakBakar(ayakBakar("בראשית")))).toBe("בראשית");
+    expect(gematria("א", "ayak-bakar")).toBe(10);
+    expect(gematria("נ", "ayak-bakar")).toBe(500); // נ → ך
+    expect(gematria("ת", "ayak-bakar")).toBe(4); // ת → ד
+  });
+
+  it("cipher methods agree with their string transforms", () => {
+    const pairs = [
+      ["atbash", atbash],
+      ["albam", albam],
+      ["achbi", achbi],
+      ["atbach", atbach],
+      ["ayak-bakar", ayakBakar],
+    ] as const;
+    for (const [method, fn] of pairs) {
+      for (const w of ["בראשית", "שלום עולם", "ארץ"]) {
+        expect(gematria(w, method)).toBe(gematria(fn(w), "gadol"));
+      }
+    }
+  });
+
   it("atbash transforms and values", () => {
     expect(atbash("אבת")).toBe("תשא");
     expect(gematria("אבת", "atbash")).toBe(400 + 300 + 1);
@@ -208,8 +292,9 @@ describe("strict mode and exports", () => {
     expect(() => albam(undefined)).toThrow(TypeError);
   });
 
-  it("exports all 13 methods", () => {
-    expect(METHODS).toHaveLength(13);
+  it("exports all 19 methods", () => {
+    expect(METHODS).toHaveLength(19);
+    expect(new Set(METHODS).size).toBe(19);
     for (const m of METHODS) {
       expect(typeof gematria("שלום", m)).toBe("number");
     }
@@ -253,6 +338,41 @@ describe("hebrewNumeral", () => {
     }
     // @ts-expect-error — runtime check
     expect(() => hebrewNumeral(5, { punctuation: "fancy" })).toThrow(RangeError);
+  });
+});
+
+describe("exact thousands", () => {
+  it("writes them with אלפים on request", () => {
+    expect(hebrewNumeral(5000, { exactThousands: "alafim" })).toBe("ה׳ אלפים");
+    expect(hebrewNumeral(15000, { exactThousands: "alafim" })).toBe("ט״ו אלפים");
+    expect(hebrewNumeral(5000, { exactThousands: "alafim", punctuation: "none" })).toBe("ה אלפים");
+    expect(hebrewNumeral(5786, { exactThousands: "alafim" })).toBe("ה׳תשפ״ו"); // not exact: unchanged
+    expect(hebrewNumeral(5000)).toBe("ה׳"); // default unchanged
+    // @ts-expect-error — runtime check
+    expect(() => hebrewNumeral(5000, { exactThousands: "words" })).toThrow(RangeError);
+  });
+
+  it("reads them back", () => {
+    expect(parseHebrewNumeral("ה׳ אלפים")).toBe(5000);
+    expect(parseHebrewNumeral("ה אלפים")).toBe(5000);
+    expect(parseHebrewNumeral(`ט"ו  אלפים`)).toBe(15000);
+    for (const s of ["אלפים ה׳", "׳ אלפים", "ה׳תשפ אלפים", "ה׳ אלפים א"]) {
+      expect(() => parseHebrewNumeral(s)).toThrow(RangeError);
+    }
+    expect(parseHebrewNumeral("אלפים")).toBe(161); // bare letters are still just letters
+  });
+
+  it("round-trips every number below a million, exact thousands included", () => {
+    for (const punctuation of ["unicode", "ascii", "none"] as const) {
+      // bare letters carry no thousands mark, so "none" only round-trips below 1000 and at exact thousands
+      const limit = punctuation === "none" ? 1000 : 1_000_000;
+      for (let n = 1; n < limit; n += n < 3000 ? 1 : 499) {
+        expect(parseHebrewNumeral(hebrewNumeral(n, { exactThousands: "alafim", punctuation }))).toBe(n);
+      }
+      for (let k = 1; k <= 999; k++) {
+        expect(parseHebrewNumeral(hebrewNumeral(k * 1000, { exactThousands: "alafim", punctuation }))).toBe(k * 1000);
+      }
+    }
   });
 });
 
