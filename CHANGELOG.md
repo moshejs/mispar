@@ -2,7 +2,7 @@
 
 All notable changes to this package are recorded here. Versions follow [semantic versioning](https://semver.org).
 
-## 1.2.0 — unreleased
+## 1.2.0 — 2026-12-08
 
 ### Added
 - Six methods, for 19 in total:
